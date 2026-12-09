@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BEV-calc · Conviene passare all'elettrico?</title>
+<meta name="claude:search" content="Calcolatore interattivo a tema scuro che confronta il costo di tenere un'auto a benzina, diesel, GPL o ibrida con quello di passare a un'auto elettrica, con regole italiane come il bollo agevolato. Si regolano con slider km annui, quota in autostrada, consumi, prezzo del carburante e del kWh a casa, alle colonnine e in autostrada. Un grafico del costo cumulato mostra in quanti anni il cambio si ripaga. Simile a un calcolatore TCO o di payback auto elettrica.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;700;800&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm, precise EV-dashboard at night — numbers first, chrome second.
+   IDEA: the instrument cluster of an electric car: dark glass, glowing gauges, one big readout.
+   PICTURE: the live payback readout and the cumulative-cost chart with glowing lines.
+   COLOUR and TYPE: ink-navy ground; electric mint = BEV, warm orange = fuel car, sun-yellow = break-even; Red Hat Display/Text.
+   LAYOUT: controls in a left column of glass panels, a sticky results column on the right; stacked on phones with a result bar. */
+:root{
+  color-scheme:dark;
+  --bg:#070b17; --panel:rgba(255,255,255,.035); --panel2:rgba(255,255,255,.06); --solid:#0d1428;
+  --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.15);
+  --ink:#eef2fb; --muted:#8e98b6; --dim:#69739a;
+  --ice:#ff7d47; --bev:#2fe3bf; --sun:#f7e463; --blue:#5b8cff;
+  --accent:var(--bev); --c:var(--bev);
+  --display:"Red Hat Display",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg)}
+body{margin:0;color:var(--ink);font:15px/1.5 "Red Hat Text",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;min-height:100vh;
+  background:
+    radial-gradient(900px 520px at 8% -8%, rgba(47,227,191,.13), transparent 62%),
+    radial-gradient(800px 480px at 105% 4%, rgba(91,140,255,.12), transparent 60%),
+    radial-gradient(700px 500px at 60% 110%, rgba(255,125,71,.06), transparent 60%),
+    var(--bg);
+  background-attachment:fixed}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+
+/* top bar */
+.top{max-width:1360px;margin:0 auto;padding:26px 28px 6px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:14px;flex:1 1 420px}
+.logo{width:46px;height:46px;border-radius:14px;flex:none;display:grid;place-items:center;
+  background:linear-gradient(140deg,#2fe3bf,#1aa3c9 55%,#3b4fd8);box-shadow:0 8px 30px rgba(47,227,191,.25),inset 0 1px 0 rgba(255,255,255,.35)}
+.logo svg{width:24px;height:24px;color:#04121a}
+h1{margin:0;font:800 clamp(22px,2.6vw,30px)/1.1 var(--display);letter-spacing:-.015em;text-wrap:balance}
+.top p{margin:4px 0 0;color:var(--muted);font-size:14.5px;max-width:70ch}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:8px 14px;border-radius:11px;border:1px solid var(--line2);background:var(--panel);cursor:pointer;font-size:13.5px;font-weight:600;transition:background .15s,border-color .15s}
+.btn:hover{background:var(--panel2);border-color:rgba(255,255,255,.25)}
+.btn svg{width:16px;height:16px}
+#share_out{display:none;width:100%;font-size:12px;padding:8px 10px;border-radius:10px;border:1px solid var(--line2);background:var(--solid)}
+
+main{display:grid;grid-template-columns:minmax(340px,440px) minmax(0,1fr);gap:22px;padding:18px 28px 48px;max-width:1360px;margin:0 auto;align-items:start}
+@media (max-width:980px){main{grid-template-columns:minmax(0,1fr);padding:14px 14px 96px}}
+.panel{display:flex;flex-direction:column;gap:12px}
+.results{position:sticky;top:14px;display:flex;flex-direction:column;gap:14px;container-type:inline-size}
+@media (max-width:980px){.results{position:static;order:-1}}
+
+/* glass panels */
+.glass{background:var(--panel);border:1px solid var(--line);border-radius:18px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+details.glass>summary{cursor:pointer;list-style:none;padding:14px 16px;display:flex;align-items:center;gap:12px;font:700 15.5px/1.2 var(--display);border-radius:18px}
+details.glass>summary::-webkit-details-marker{display:none}
+details.glass>summary::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid var(--dim);border-bottom:2px solid var(--dim);transform:rotate(45deg) translate(-2px,-2px);transition:transform .2s}
+details.glass[open]>summary::after{transform:rotate(225deg) translate(-2px,-2px)}
+details.glass>summary:hover{background:rgba(255,255,255,.02)}
+.ic{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;flex:none;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);border:1px solid color-mix(in srgb,var(--c) 28%,transparent)}
+.ic svg{width:17px;height:17px}
+.sec-use{--c:var(--sun)} .sec-ice{--c:var(--ice)} .sec-bev{--c:var(--bev)} .sec-chg{--c:var(--blue)} .sec-adv{--c:#a9b6da}
+.body{padding:0 16px 16px;display:flex;flex-direction:column;gap:14px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center}
+.row>label,.row>.lbl{font-size:13.5px;color:#cdd4ea}
+.val{font:700 13px/1 var(--display);font-variant-numeric:tabular-nums;white-space:nowrap;padding:6px 9px;border-radius:8px;background:rgba(255,255,255,.05);border:1px solid var(--line);text-align:right}
+.hint{grid-column:1/-1;font-size:12.5px;color:var(--dim);margin-top:-2px}
+.sub{font:600 12.5px/1 var(--display);color:var(--muted);display:flex;align-items:center;gap:10px;margin-top:4px}
+.sub::after{content:"";flex:1;height:1px;background:var(--line)}
+
+/* range */
+input[type=range]{grid-column:1/-1;-webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;margin:0;cursor:pointer;--p:50%}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:6px;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 55%,transparent),var(--c) var(--p),rgba(255,255,255,.09) var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-6px;border-radius:50%;background:#fff;border:0;box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 35%,transparent),0 2px 10px rgba(0,0,0,.6);transition:box-shadow .15s}
+input[type=range]:hover::-webkit-slider-thumb,input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 8px color-mix(in srgb,var(--c) 28%,transparent),0 0 18px var(--c)}
+input[type=range]::-moz-range-track{height:6px;border-radius:6px;background:rgba(255,255,255,.09)}
+input[type=range]::-moz-range-progress{height:6px;border-radius:6px;background:var(--c)}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:#fff;box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 35%,transparent),0 2px 10px rgba(0,0,0,.6)}
+input[type=range]:focus-visible{outline:none}
+
+/* segmented control */
+.seg{grid-column:1/-1;display:flex;gap:4px;padding:4px;border-radius:13px;background:rgba(0,0,0,.25);border:1px solid var(--line)}
+.seg button{flex:1 1 0;min-height:38px;border:0;border-radius:10px;background:transparent;color:var(--muted);font-weight:600;font-size:13px;cursor:pointer;padding:6px 8px;transition:background .15s,color .15s}
+.seg button:hover{color:var(--ink);background:rgba(255,255,255,.04)}
+.seg button[aria-pressed=true]{background:var(--c);color:#06111c;box-shadow:0 4px 18px color-mix(in srgb,var(--c) 35%,transparent)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+.split{grid-column:1/-1;display:flex;height:6px;border-radius:6px;overflow:hidden;gap:3px}
+.split span{display:block;height:100%;border-radius:6px;transition:width .2s}
+.legend-mini{grid-column:1/-1;display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
+.legend-mini i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+
+/* hero result */
+.hero{position:relative;overflow:hidden;padding:22px 24px 20px;border-radius:22px;border:1px solid var(--line2);background:var(--panel)}
+.hero::before{content:"";position:absolute;inset:0;background:radial-gradient(500px 220px at 0% 0%,color-mix(in srgb,var(--hc) 24%,transparent),transparent 70%);pointer-events:none}
+.hero{--hc:var(--bev)} .hero.warn{--hc:var(--sun)} .hero.bad{--hc:var(--ice)}
+.hero.good{border-color:color-mix(in srgb,var(--bev) 40%,transparent)}
+.hero.warn{border-color:color-mix(in srgb,var(--sun) 35%,transparent)}
+.hero.bad{border-color:color-mix(in srgb,var(--ice) 40%,transparent)}
+.hero>*{position:relative}
+.hero-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:999px;font:700 12.5px/1 var(--display);color:#06111c;background:var(--hc)}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:#06111c;opacity:.7}
+.hero-k{color:var(--muted);font-size:14px}
+.big{font:800 clamp(40px,5.4vw,68px)/1 var(--display);letter-spacing:-.03em;margin:12px 0 6px;color:var(--hc);text-shadow:0 0 40px color-mix(in srgb,var(--hc) 35%,transparent);font-variant-numeric:tabular-nums}
+.hero-s{color:var(--muted);font-size:13.5px}
+#verdict{margin:12px 0 0;font-size:15.5px;color:#d7ddef;max-width:70ch}
+#verdict b{color:var(--ink)}
+
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@container (max-width:720px){.kpi .v{font-size:21px}.kpi{padding:12px 13px}}
+@container (max-width:520px){.kpis{grid-template-columns:minmax(0,1fr)}.kpi .v{font-size:24px}}
+.kpi{padding:14px 16px;border-radius:16px}
+.kpi .k{font-size:12.5px;color:var(--muted)}
+.kpi .v{font:800 clamp(22px,2.4vw,28px)/1.1 var(--display);letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:6px;white-space:nowrap}
+.kpi .s{font-size:12.5px;color:var(--dim);margin-top:4px}
+
+.card{padding:18px 18px 14px;border-radius:18px}
+.card h3{margin:0 0 12px;font:700 15px/1.2 var(--display)}
+.chead{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.chead h3{margin:0}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);align-items:center}
+.legend i{display:inline-block;width:16px;height:4px;border-radius:2px;vertical-align:middle;margin-right:7px}
+.switch{margin-left:auto;display:inline-flex;align-items:center;gap:10px;font-size:13px;color:#cdd4ea;cursor:pointer;user-select:none}
+.switch input{appearance:none;-webkit-appearance:none;width:38px;height:22px;border-radius:22px;background:rgba(255,255,255,.12);position:relative;cursor:pointer;transition:background .2s;margin:0}
+.switch input::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s}
+.switch input:checked{background:var(--bev)}
+.switch input:checked::after{transform:translateX(16px)}
+.chartwrap{position:relative}
+#chart{display:block;width:100%;height:auto;overflow:visible;font-family:"Red Hat Text",system-ui,sans-serif}
+.tip{position:absolute;pointer-events:none;background:rgba(10,15,32,.92);backdrop-filter:blur(10px);border:1px solid var(--line2);border-radius:12px;padding:10px 12px;font-size:12.5px;box-shadow:0 10px 30px rgba(0,0,0,.45);white-space:nowrap;display:none;font-variant-numeric:tabular-nums;line-height:1.6}
+.tip b{font-family:var(--display)}
+.note{font-size:12.5px;color:var(--dim);margin:8px 0 0}
+
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media (max-width:1180px){.grid2{grid-template-columns:minmax(0,1fr)}}
+table{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+th{color:var(--dim);font-weight:600;font-size:12.5px}
+td.ice{color:var(--ice)} td.bev{color:var(--bev)}
+tr.tot td{font:700 14px var(--display);border-bottom:none;padding-top:12px}
+td.foot{text-align:left;border:none;color:var(--dim);font-size:12.5px;white-space:normal}
+.bars .b{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) 64px;gap:10px;align-items:center;font-size:13px;margin:9px 0;color:#cdd4ea}
+.bars .track{height:8px;background:rgba(255,255,255,.06);border-radius:8px;overflow:hidden}
+.bars .fill{height:100%;border-radius:8px;transition:width .25s}
+.bars .n{text-align:right;font:700 13px var(--display);font-variant-numeric:tabular-nums}
+.foot-note{font-size:12.5px;color:var(--dim);margin:2px 4px}
+
+/* phone result bar */
+.mbar{display:none}
+@media (max-width:980px){
+  .mbar{display:flex;position:fixed;left:10px;right:10px;bottom:10px;z-index:5;align-items:center;gap:12px;padding:12px 16px;border-radius:16px;
+    background:rgba(10,15,32,.9);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line2);box-shadow:0 12px 40px rgba(0,0,0,.5)}
+  .mbar .k{font-size:12.5px;color:var(--muted)}
+  .mbar .v{font:800 20px/1 var(--display);margin-left:auto;white-space:nowrap}
+  .top{padding:18px 14px 4px}
+}
+@media (max-width:600px){.btns{width:100%}.btn{flex:1 1 0;justify-content:center;font-size:13px;padding:8px 10px}}
+@media (max-width:420px){.bars .b{grid-template-columns:minmax(0,1fr) 64px}.bars .track{grid-column:1/-1;grid-row:2}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-road" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 21 9 3M19 21 15 3M12 5v2M12 11v2M12 17v2"/></symbol>
+  <symbol id="i-car" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16v-3l2-5h12l2 5v3zM4 13h16"/><circle cx="8" cy="16.5" r="1.8"/><circle cx="16" cy="16.5" r="1.8"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v5M15 2v5M6 7h12v3a6 6 0 0 1-12 0zM12 16v6"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v5h5"/></symbol>
+</svg>
+
+<header class="top">
+  <div class="brand">
+    <span class="logo"><svg><use href="#i-bolt"/></svg></span>
+    <div>
+      <h1>Conviene passare all'elettrico?</h1>
+      <p>Tieni la tua auto o passi a un'elettrica? Confronto con le regole italiane: muovi gli slider e tutto si ricalcola subito.</p>
+    </div>
+  </div>
+  <div class="btns">
+    <button class="btn" id="share"><svg><use href="#i-link"/></svg><span>Copia link con questi valori</span></button>
+    <button class="btn" id="reset"><svg><use href="#i-reset"/></svg><span>Valori predefiniti</span></button>
+  </div>
+</header>
+
+<main>
+<!-- ======================= INPUT ======================= -->
+<section class="panel" id="inputs">
+  <input id="share_out" readonly aria-label="Link da copiare">
+
+  <details class="glass sec-use" open>
+    <summary><span class="ic"><svg><use href="#i-road"/></svg></span>Come usi l'auto</summary>
+    <div class="body">
+      <div class="row"><label for="km">Km percorsi all'anno</label><span class="val" id="km_v"></span>
+        <input type="range" id="km" min="3000" max="60000" step="500" value="15000"></div>
+      <div class="row"><label for="hw">Quota in autostrada (130–140 km/h)</label><span class="val" id="hw_v"></span>
+        <input type="range" id="hw" min="0" max="100" step="1" value="30">
+        <div class="split"><span id="hw_bar_a" style="background:var(--sun)"></span><span id="hw_bar_b" style="background:var(--bev)"></span></div>
+        <div class="legend-mini" id="hw_hint"></div></div>
+      <div class="row"><label for="years">Orizzonte di confronto</label><span class="val" id="years_v"></span>
+        <input type="range" id="years" min="3" max="15" step="1" value="10"></div>
+    </div>
+  </details>
+
+  <details class="glass sec-ice" open>
+    <summary><span class="ic"><svg><use href="#i-car"/></svg></span>Auto attuale</summary>
+    <div class="body">
+      <div class="row"><span class="lbl">Alimentazione</span>
+        <select id="fuel" class="vh" aria-label="Alimentazione" tabindex="-1">
+          <option value="benzina">Benzina</option>
+          <option value="diesel">Diesel</option>
+          <option value="gpl">GPL</option>
+          <option value="ibrida">Ibrida</option>
+        </select>
+        <div class="seg" id="fuel_seg" role="group" aria-label="Alimentazione"></div></div>
+      <div class="row"><label for="ice_city">Consumo città / extraurbano</label><span class="val" id="ice_city_v"></span>
+        <input type="range" id="ice_city" min="3" max="14" step="0.1" value="6.5"></div>
+      <div class="row"><label for="ice_hw">Consumo in autostrada a 130–140</label><span class="val" id="ice_hw_v"></span>
+        <input type="range" id="ice_hw" min="3" max="14" step="0.1" value="7.5"></div>
+      <div class="row"><label for="fuel_price">Prezzo carburante</label><span class="val" id="fuel_price_v"></span>
+        <input type="range" id="fuel_price" min="0.5" max="2.6" step="0.01" value="1.90">
+        <div class="hint">Media self MIMIT inizio dic 2026: benzina ≈ 1,90 · gasolio ≈ 2,18 €/l</div></div>
+      <div class="sub">Costi fissi annui</div>
+      <div class="row"><label for="ice_bollo">Bollo</label><span class="val" id="ice_bollo_v"></span>
+        <input type="range" id="ice_bollo" min="0" max="1500" step="5" value="260">
+        <div class="hint">Euro 6: ≈ 2,58 €/kW fino a 100 kW, 3,87 €/kW oltre (+ superbollo sopra 185 kW)</div></div>
+      <div class="row"><label for="ice_ins">Assicurazione RCA (+ furto/incendio)</label><span class="val" id="ice_ins_v"></span>
+        <input type="range" id="ice_ins" min="150" max="2000" step="10" value="550"></div>
+      <div class="row"><label for="ice_maint">Manutenzione (tagliandi, olio, freni, frizione…)</label><span class="val" id="ice_maint_v"></span>
+        <input type="range" id="ice_maint" min="100" max="2500" step="10" value="700"></div>
+      <div class="row"><label for="ice_extra">Spese straordinarie ogni 5 anni (cinghia, frizione…)</label><span class="val" id="ice_extra_v"></span>
+        <input type="range" id="ice_extra" min="0" max="4000" step="50" value="900"></div>
+      <div class="sub">Valore</div>
+      <div class="row"><label for="ice_value">Valore di rivendita oggi</label><span class="val" id="ice_value_v"></span>
+        <input type="range" id="ice_value" min="0" max="40000" step="250" value="8000"></div>
+      <div class="row"><label for="ice_dep">Svalutazione annua</label><span class="val" id="ice_dep_v"></span>
+        <input type="range" id="ice_dep" min="0" max="30" step="1" value="12"></div>
+    </div>
+  </details>
+
+  <details class="glass sec-bev" open>
+    <summary><span class="ic"><svg><use href="#i-bolt"/></svg></span>Auto elettrica</summary>
+    <div class="body">
+      <div class="row"><label for="bev_price">Prezzo d'acquisto (chiavi in mano)</label><span class="val" id="bev_price_v"></span>
+        <input type="range" id="bev_price" min="15000" max="80000" step="500" value="35000"></div>
+      <div class="row"><label for="bev_incent">Incentivi / sconto rottamazione</label><span class="val" id="bev_incent_v"></span>
+        <input type="range" id="bev_incent" min="0" max="15000" step="250" value="0">
+        <div class="hint">Gli ecobonus statali cambiano di anno in anno: metti ciò che ti spetta davvero</div></div>
+      <div class="row"><label for="bev_city">Consumo città / extraurbano</label><span class="val" id="bev_city_v"></span>
+        <input type="range" id="bev_city" min="10" max="25" step="0.5" value="15"></div>
+      <div class="row"><label for="bev_hw">Consumo in autostrada a 130–140</label><span class="val" id="bev_hw_v"></span>
+        <input type="range" id="bev_hw" min="14" max="32" step="0.5" value="21"></div>
+
+      <div class="sub">Bollo (regole regionali)</div>
+      <div class="row"><span class="lbl">Regione</span>
+        <select id="bollo_rule" class="vh" aria-label="Regola del bollo" tabindex="-1">
+          <option value="std">Standard</option>
+          <option value="perm">Lombardia/Piemonte</option>
+          <option value="custom">Personalizzato</option>
+        </select>
+        <div class="seg" id="bollo_seg" role="group" aria-label="Regola del bollo"></div>
+        <div class="hint" id="bollo_hint"></div></div>
+      <div class="row" id="row_bev_bollo_full"><label for="bev_bollo_full">Bollo pieno teorico</label><span class="val" id="bev_bollo_full_v"></span>
+        <input type="range" id="bev_bollo_full" min="0" max="800" step="5" value="200">
+        <div class="hint">Si calcola sulla potenza nominale del motore elettrico, non su quella di picco</div></div>
+      <div class="row" id="row_exempt"><label for="bollo_exempt">Anni di esenzione</label><span class="val" id="bollo_exempt_v"></span>
+        <input type="range" id="bollo_exempt" min="0" max="15" step="1" value="5"></div>
+      <div class="row" id="row_after"><label for="bollo_after">Dopo l'esenzione paghi il</label><span class="val" id="bollo_after_v"></span>
+        <input type="range" id="bollo_after" min="0" max="100" step="5" value="25"></div>
+
+      <div class="sub">Altri costi fissi annui</div>
+      <div class="row"><label for="bev_ins">Assicurazione RCA (+ furto/incendio)</label><span class="val" id="bev_ins_v"></span>
+        <input type="range" id="bev_ins" min="150" max="2500" step="10" value="650"></div>
+      <div class="row"><label for="bev_maint">Manutenzione (tagliandi, freni, filtri, pneumatici)</label><span class="val" id="bev_maint_v"></span>
+        <input type="range" id="bev_maint" min="50" max="1500" step="10" value="300">
+        <div class="hint">Niente olio, frizione, cinghia, scarico; i freni durano di più grazie alla frenata rigenerativa</div></div>
+      <div class="sub">Valore</div>
+      <div class="row"><label for="bev_dep">Svalutazione annua</label><span class="val" id="bev_dep_v"></span>
+        <input type="range" id="bev_dep" min="0" max="30" step="1" value="14"></div>
+    </div>
+  </details>
+
+  <details class="glass sec-chg" open>
+    <summary><span class="ic"><svg><use href="#i-plug"/></svg></span>Ricarica e costo del kWh</summary>
+    <div class="body">
+      <div class="sub" style="margin-top:0">Prezzo dell'energia</div>
+      <div class="row"><label for="p_home">Casa / lavoro</label><span class="val" id="p_home_v"></span>
+        <input type="range" id="p_home" min="0" max="0.6" step="0.01" value="0.28">
+        <div class="hint">Bolletta domestica tutto compreso ≈ 0,25–0,32 €/kWh; metti 0 se ricarichi gratis al lavoro o con il fotovoltaico</div></div>
+      <div class="row"><label for="p_ac">Colonnine pubbliche in città</label><span class="val" id="p_ac_v"></span>
+        <input type="range" id="p_ac" min="0.2" max="1" step="0.01" value="0.60"></div>
+      <div class="row"><label for="p_hpc">Fast charger in autostrada (HPC)</label><span class="val" id="p_hpc_v"></span>
+        <input type="range" id="p_hpc" min="0.3" max="1.1" step="0.01" value="0.85">
+        <div class="hint">A consumo ≈ 0,79–0,89 €/kWh; con abbonamento anche ≈ 0,49</div></div>
+      <div class="sub">Dove ricarichi</div>
+      <div class="row"><label for="mix_home">Km città/extraurbano ricaricati a casa/lavoro</label><span class="val" id="mix_home_v"></span>
+        <input type="range" id="mix_home" min="0" max="100" step="5" value="85">
+        <div class="hint">Il resto alle colonnine pubbliche</div></div>
+      <div class="row"><label for="mix_hpc">Km in autostrada ricaricati ai fast charger</label><span class="val" id="mix_hpc_v"></span>
+        <input type="range" id="mix_hpc" min="0" max="100" step="5" value="60">
+        <div class="hint">Il resto è la carica con cui parti da casa</div></div>
+      <div class="sub">Impianto di casa</div>
+      <div class="row"><label for="wallbox">Wallbox + installazione (una tantum)</label><span class="val" id="wallbox_v"></span>
+        <input type="range" id="wallbox" min="0" max="3000" step="50" value="1000"></div>
+      <div class="row"><label for="power_up">Aumento potenza contatore (all'anno)</label><span class="val" id="power_up_v"></span>
+        <input type="range" id="power_up" min="0" max="300" step="5" value="60">
+        <div class="hint">Es. da 3 a 4,5–6 kW; 0 se non serve</div></div>
+    </div>
+  </details>
+
+  <details class="glass sec-adv">
+    <summary><span class="ic"><svg><use href="#i-sliders"/></svg></span>Parametri avanzati</summary>
+    <div class="body">
+      <div class="row"><label for="losses">Perdite di ricarica (casa / AC)</label><span class="val" id="losses_v"></span>
+        <input type="range" id="losses" min="0" max="25" step="1" value="10"></div>
+      <div class="row"><label for="infl_fuel">Aumento annuo prezzo carburante</label><span class="val" id="infl_fuel_v"></span>
+        <input type="range" id="infl_fuel" min="-5" max="10" step="0.5" value="2"></div>
+      <div class="row"><label for="infl_el">Aumento annuo prezzo elettricità</label><span class="val" id="infl_el_v"></span>
+        <input type="range" id="infl_el" min="-5" max="10" step="0.5" value="2"></div>
+      <div class="row"><label for="other_save">Altri risparmi all'anno (ZTL, strisce blu…)</label><span class="val" id="other_save_v"></span>
+        <input type="range" id="other_save" min="0" max="2000" step="10" value="0"></div>
+    </div>
+  </details>
+
+  <p class="foot-note" id="share_note">I valori restano salvati nel tuo browser. Il link condivisibile contiene tutti i parametri: chi lo apre vede la tua simulazione.</p>
+</section>
+
+<!-- ======================= OUTPUT ======================= -->
+<section class="results">
+  <div class="hero" id="hero">
+    <div class="hero-top"><span class="pill" id="v_pill"></span><span class="hero-k">Il cambio si ripaga in</span></div>
+    <div class="big" id="k_payback">–</div>
+    <div class="hero-s" id="k_payback_s"></div>
+    <p id="verdict"></p>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi glass"><div class="k">Risparmio annuo nell'uso</div><div class="v" id="k_save">–</div><div class="s" id="k_save_s"></div></div>
+    <div class="kpi glass"><div class="k">Energia ogni 100 km</div><div class="v" id="k_perkm">–</div><div class="s" id="k_perkm_s"></div></div>
+    <div class="kpi glass"><div class="k" id="k_tot_k">Bilancio a fine orizzonte</div><div class="v" id="k_tot">–</div><div class="s" id="k_tot_s"></div></div>
+  </div>
+
+  <div class="card glass">
+    <div class="chead">
+      <h3>Costo cumulato</h3>
+      <div class="legend">
+        <span><i style="background:var(--ice)"></i>Tengo l'auto attuale</span>
+        <span><i style="background:var(--bev)"></i>Passo all'elettrica</span>
+      </div>
+      <label class="switch"><input type="checkbox" id="resid" checked> Conta il valore di rivendita</label>
+    </div>
+    <div class="chartwrap">
+      <svg id="chart" viewBox="0 0 800 360" role="img" aria-label="Costo cumulato nel tempo"></svg>
+      <div class="tip" id="tip"></div>
+    </div>
+    <p class="note" id="chart_note"></p>
+  </div>
+
+  <div class="grid2">
+    <div class="card glass">
+      <h3>Costo annuo di esercizio (anno 1)</h3>
+      <table id="tbl"></table>
+    </div>
+    <div class="card glass">
+      <h3>Energia: dove spendi con l'elettrica</h3>
+      <div class="bars" id="bars"></div>
+      <p class="note" id="energy_note"></p>
+    </div>
+  </div>
+
+  <p class="foot-note">Stime indicative, non una consulenza. Bollo: dopo i 5 anni di esenzione nazionale molte regioni applicano il 25% della tariffa; Lombardia e Piemonte hanno l'esenzione permanente: verifica la tua regione su bollo.aci.it. Prezzi carburante: media self MIMIT di inizio dicembre 2026. Tariffe di ricarica: listini pubblici degli operatori 2026.</p>
+</section>
+</main>
+
+<div class="mbar" id="mbar" aria-live="polite"><span class="k">Il cambio si ripaga in</span><span class="v" id="mbar_v"></span></div>
+
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const eur = (v, d=0) => (v<0?'−':'') + '€ ' + Math.abs(v).toLocaleString('it-IT',{maximumFractionDigits:d,minimumFractionDigits:d});
+const num = (v, d=0) => v.toLocaleString('it-IT',{maximumFractionDigits:d,minimumFractionDigits:d});
+
+// ---- parameters: id -> formatter ----
+const FUELS = {
+  benzina:{unit:'l', price:1.90, city:6.5, hw:7.5, label:'benzina'},
+  diesel: {unit:'l', price:2.18, city:5.2, hw:6.0, label:'gasolio'},
+  gpl:    {unit:'l', price:0.78, city:8.5, hw:9.5, label:'GPL'},
+  ibrida: {unit:'l', price:1.90, city:4.3, hw:6.5, label:'benzina'},
+};
+const F = {
+  km:v=>num(v)+' km', hw:v=>v+' %', years:v=>v+' anni',
+  ice_city:v=>num(v,1)+' l/100km', ice_hw:v=>num(v,1)+' l/100km', fuel_price:v=>'€ '+num(v,2)+'/l',
+  ice_bollo:v=>eur(v), ice_ins:v=>eur(v), ice_maint:v=>eur(v), ice_extra:v=>eur(v),
+  ice_value:v=>eur(v), ice_dep:v=>v+' %/anno',
+  bev_price:v=>eur(v), bev_incent:v=>eur(v), bev_city:v=>num(v,1)+' kWh/100km', bev_hw:v=>num(v,1)+' kWh/100km',
+  bev_bollo_full:v=>eur(v), bollo_exempt:v=>v+' anni', bollo_after:v=>v+' %',
+  bev_ins:v=>eur(v), bev_maint:v=>eur(v), bev_dep:v=>v+' %/anno',
+  p_home:v=>'€ '+num(v,2)+'/kWh', p_ac:v=>'€ '+num(v,2)+'/kWh', p_hpc:v=>'€ '+num(v,2)+'/kWh',
+  mix_home:v=>v+' %', mix_hpc:v=>v+' %', wallbox:v=>eur(v), power_up:v=>eur(v),
+  losses:v=>v+' %', infl_fuel:v=>(v>0?'+':'')+num(v,1)+' %', infl_el:v=>(v>0?'+':'')+num(v,1)+' %', other_save:v=>eur(v),
+};
+const IDS = Object.keys(F);
+const SELECTS = ['fuel','bollo_rule'];
+const DEFAULTS = {};
+IDS.forEach(id => DEFAULTS[id] = $(id).value);
+SELECTS.forEach(id => DEFAULTS[id] = $(id).value);
+DEFAULTS.resid = true;
+
+const BOLLO_HINT = {
+  std: 'Esente per 5 anni dalla prima immatricolazione, poi paghi il 25% della tariffa (regola più diffusa).',
+  perm: 'In Lombardia e Piemonte le auto elettriche non pagano mai il bollo.',
+  custom: 'Imposta tu gli anni di esenzione e la percentuale che paghi dopo.',
+};
+
+// ---- segmented controls drive the (hidden) selects, which hold the state ----
+function buildSeg(selId, segId){
+  const sel = $(selId), seg = $(segId);
+  seg.innerHTML = [...sel.options].map(o => `<button type="button" data-v="${o.value}">${o.textContent}</button>`).join('');
+  seg.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || sel.value === b.dataset.v) return;
+    sel.value = b.dataset.v; sel.dispatchEvent(new Event('change'));
+  });
+}
+function syncSeg(selId, segId){
+  const val = $(selId).value;
+  $(segId).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === val));
+}
+buildSeg('fuel','fuel_seg');
+buildSeg('bollo_rule','bollo_seg');
+
+// ---- state persistence: URL hash > localStorage > defaults ----
+function readState(){
+  let s = null;
+  if (location.hash.length > 1) {
+    try { s = Object.fromEntries(new URLSearchParams(location.hash.slice(1))); } catch(e){}
+  }
+  if (!s) { try { s = JSON.parse(localStorage.getItem('bevcalc') || 'null'); } catch(e){} }
+  if (!s) return;
+  IDS.concat(SELECTS).forEach(id => { if (s[id] !== undefined) $(id).value = s[id]; });
+  if (s.resid !== undefined) $('resid').checked = (s.resid === true || s.resid === '1');
+}
+function stateObj(){
+  const o = {};
+  IDS.concat(SELECTS).forEach(id => o[id] = $(id).value);
+  o.resid = $('resid').checked ? '1' : '0';
+  return o;
+}
+function saveState(){ try { localStorage.setItem('bevcalc', JSON.stringify(stateObj())); } catch(e){} }
+
+function v(id){ return parseFloat($(id).value); }
+
+// ---- model ----
+function compute(){
+  const P = {}; IDS.forEach(id => P[id] = v(id));
+  const fuel = FUELS[$('fuel').value];
+  const N = P.years;
+  const kmHw = P.km * P.hw/100, kmCity = P.km - kmHw;
+
+  // ICE energy, year 1
+  const litres = kmCity*P.ice_city/100 + kmHw*P.ice_hw/100;
+  const iceFuel1 = litres * P.fuel_price;
+
+  // BEV energy, year 1 (kWh at the wheel -> at the plug)
+  const loss = 1 + P.losses/100;
+  const kwhCity = kmCity*P.bev_city/100, kwhHw = kmHw*P.bev_hw/100;
+  const eHomeCity = kwhCity*P.mix_home/100*loss*P.p_home;
+  const eAcCity   = kwhCity*(1-P.mix_home/100)*loss*P.p_ac;
+  const eHpc      = kwhHw*P.mix_hpc/100*P.p_hpc;            // DC: losses already in the meter reading
+  const eHomeHw   = kwhHw*(1-P.mix_hpc/100)*loss*P.p_home;
+  const bevEnergy1 = eHomeCity + eAcCity + eHpc + eHomeHw;
+
+  const rule = $('bollo_rule').value;
+  const exempt = rule==='perm' ? 99 : (rule==='std' ? 5 : P.bollo_exempt);
+  const after  = rule==='perm' ? 0  : (rule==='std' ? 25 : P.bollo_after);
+  const bevBollo = y => y <= exempt ? 0 : P.bev_bollo_full*after/100;
+
+  const upfront = P.bev_price - P.bev_incent + P.wallbox - P.ice_value;  // net cash out at switch
+
+  // Two scenarios, cumulative from today.
+  //  - cash only:      money out of pocket (switch sells the current car today)
+  //  - with residual:  cash − value of the car you own at that moment + value you own today
+  //                    (= what it really cost you if you sold the car at year y)
+  const resid = $('resid').checked;
+  const iceVal = y => P.ice_value*Math.pow(1-P.ice_dep/100, y);
+  const bevVal = y => P.bev_price*Math.pow(1-P.bev_dep/100, y);
+  let cKeep = 0, cSw = upfront;
+  const keep = [resid ? cKeep - iceVal(0) + P.ice_value : cKeep];
+  const sw   = [resid ? cSw - bevVal(0) + P.ice_value : cSw];
+
+  const yearly = [];
+  for (let y=1; y<=N; y++){
+    const gf = Math.pow(1+P.infl_fuel/100, y-1), ge = Math.pow(1+P.infl_el/100, y-1);
+    const kIce = iceFuel1*gf + P.ice_bollo + P.ice_ins + P.ice_maint + (y%5===0 ? P.ice_extra : 0);
+    const kBev = bevEnergy1*ge + bevBollo(y) + P.bev_ins + P.bev_maint + P.power_up - P.other_save;
+    cKeep += kIce; cSw += kBev;
+    keep.push(resid ? cKeep - iceVal(y) + P.ice_value : cKeep);
+    sw.push(resid ? cSw - bevVal(y) + P.ice_value : cSw);
+    yearly.push({y,kIce,kBev});
+  }
+
+  // payback: the LAST crossing, after which the switch stays cheaper until the horizon
+  // (curves can cross more than once: incentives at year 0, bollo exemption ending, …)
+  const diff = sw.map((s,i) => s - keep[i]);
+  let payback = null;
+  if (diff[N] <= 0){
+    let j = -1;
+    for (let y=0; y<N; y++) if (diff[y] > 0) j = y;
+    payback = j < 0 ? 0 : j + diff[j]/(diff[j]-diff[j+1]);
+  }
+  // if not within horizon, extrapolate with the last year's slope
+  let paybackExtra = null;
+  if (payback === null){
+    const slope = (sw[N]-keep[N]) - (sw[N-1]-keep[N-1]);
+    if (slope < 0) paybackExtra = N + (sw[N]-keep[N]) / -slope;
+  }
+
+  return { P, fuel, N, kmHw, kmCity, litres, iceFuel1, bevEnergy1,
+    eHomeCity, eAcCity, eHpc, eHomeHw, kwhTot: kwhCity+kwhHw,
+    bevBollo1: bevBollo(1), exempt, after, upfront,
+    keep, sw, yearly, payback, paybackExtra, resid };
+}
+
+// ---- rendering ----
+function fmtYears(t){
+  if (t === 0) return 'subito';
+  const y = Math.floor(t), m = Math.round((t-y)*12);
+  const yy = m===12 ? y+1 : y, mm = m===12 ? 0 : m;
+  return (yy? yy+(yy===1?' anno':' anni'):'') + (mm? (yy?' e ':'')+mm+(mm===1?' mese':' mesi'):'') || 'subito';
+}
+
+function render(){
+  // labels and slider fill
+  IDS.forEach(id => {
+    const el = $(id), lab = $(id+'_v');
+    if (lab) lab.textContent = F[id](v(id));
+    el.style.setProperty('--p', ((el.value-el.min)/(el.max-el.min)*100)+'%');
+  });
+  syncSeg('fuel','fuel_seg'); syncSeg('bollo_rule','bollo_seg');
+  const unit = FUELS[$('fuel').value].unit;
+  const rule = $('bollo_rule').value;
+  ['row_exempt','row_after'].forEach(r => $(r).style.display = rule==='custom' ? '' : 'none');
+  $('row_bev_bollo_full').style.display = rule==='perm' ? 'none' : '';
+  $('bollo_hint').textContent = BOLLO_HINT[rule];
+  $('fuel_price_v').textContent = '€ '+num(v('fuel_price'),2)+'/'+unit;
+
+  const R = compute();
+  const hwPct = v('hw');
+  $('hw_bar_a').style.width = hwPct+'%'; $('hw_bar_b').style.width = (100-hwPct)+'%';
+  $('hw_hint').innerHTML = `<span><i style="background:var(--sun)"></i>${num(R.kmHw)} km in autostrada</span><span><i style="background:var(--bev)"></i>${num(R.kmCity)} km città/extraurbano</span>`;
+
+  // hero + KPIs
+  const y1 = R.yearly[0];
+  const saving = y1.kIce - y1.kBev;
+  const diffN = R.keep[R.N] - R.sw[R.N];
+  const extraOk = R.paybackExtra !== null && R.paybackExtra < 30;
+  const hero = $('hero'), pill = $('v_pill'), vd = $('verdict');
+  let big;
+  if (R.payback !== null){
+    hero.className = 'hero good'; pill.textContent = 'Conviene';
+    big = fmtYears(R.payback);
+    $('k_payback_s').textContent = R.resid ? 'contando il valore di rivendita delle auto' : 'contando solo i soldi usciti di tasca';
+    vd.innerHTML = `Dopo ${R.N} anni sei avanti di <b>${eur(diffN)}</b>. Nell'uso di tutti i giorni l'elettrica ti fa risparmiare <b>${eur(saving)}</b> l'anno.`;
+  } else if (saving > 0){
+    hero.className = 'hero warn'; pill.textContent = `Oltre ${R.N} anni`;
+    big = extraOk ? '≈ ' + fmtYears(R.paybackExtra) : 'oltre 30 anni';
+    $('k_payback_s').textContent = 'stima oltre l\'orizzonte scelto';
+    vd.innerHTML = `L'elettrica costa <b>${eur(saving)}</b> l'anno in meno da usare, ma in ${R.N} anni non recupera la differenza: alla fine sei indietro di <b>${eur(-diffN)}</b>.`;
+  } else {
+    hero.className = 'hero bad'; pill.textContent = 'Non conviene';
+    big = 'mai';
+    $('k_payback_s').textContent = 'l\'elettrica non recupera la spesa';
+    vd.innerHTML = `Con questi parametri l'elettrica costa <b>${eur(-saving)}</b> l'anno in più anche nell'uso di tutti i giorni.`;
+  }
+  $('k_payback').textContent = big;
+  $('mbar_v').textContent = big;
+  $('mbar_v').style.color = R.payback !== null ? 'var(--bev)' : saving > 0 ? 'var(--sun)' : 'var(--ice)';
+
+  $('k_save').textContent = eur(saving);
+  $('k_save').style.color = saving>=0 ? 'var(--bev)' : 'var(--ice)';
+  $('k_save_s').textContent = `${eur(y1.kIce)} → ${eur(y1.kBev)} il primo anno`;
+  const perKmIce = R.iceFuel1/R.P.km*100, perKmBev = R.bevEnergy1/R.P.km*100;
+  $('k_perkm').innerHTML = `<span style="color:var(--ice)">€ ${num(perKmIce,1)}</span> <span style="color:var(--dim);font-weight:600">→</span> <span style="color:var(--bev)">€ ${num(perKmBev,1)}</span>`;
+  $('k_perkm_s').textContent = 'carburante attuale → ricarica elettrica';
+  $('k_tot_k').textContent = `Bilancio dopo ${R.N} anni`;
+  $('k_tot').textContent = (diffN>=0?'+':'')+eur(diffN);
+  $('k_tot').style.color = diffN>=0 ? 'var(--bev)' : 'var(--ice)';
+  $('k_tot_s').textContent = diffN>=0 ? 'risparmiati passando all\'elettrica' : 'in più passando all\'elettrica';
+
+  drawChart(R);
+  drawTable(R);
+  drawBars(R);
+  saveState();
+}
+
+function drawTable(R){
+  const P = R.P;
+  const rows = [
+    ['Energia / carburante', R.iceFuel1, R.bevEnergy1],
+    ['Bollo', P.ice_bollo, R.bevBollo1],
+    ['Assicurazione', P.ice_ins, P.bev_ins],
+    ['Manutenzione', P.ice_maint, P.bev_maint],
+    ['Straordinarie (media annua)', P.ice_extra/5, 0],
+    ['Aumento potenza contatore', 0, P.power_up],
+  ];
+  if (P.other_save) rows.push(['Altri risparmi', 0, -P.other_save]);
+  const tI = rows.reduce((a,r)=>a+r[1],0), tB = rows.reduce((a,r)=>a+r[2],0);
+  let h = `<tr><th>Voce</th><th>Attuale</th><th>Elettrica</th><th>Differenza</th></tr>` +
+    rows.map(r=>`<tr><td>${r[0]}</td><td class="ice">${eur(r[1])}</td><td class="bev">${eur(r[2])}</td><td>${eur(r[1]-r[2])}</td></tr>`).join('') +
+    `<tr class="tot"><td>Totale annuo</td><td class="ice">${eur(tI)}</td><td class="bev">${eur(tB)}</td><td>${eur(tI-tB)}</td></tr>`;
+  if (R.exempt < 99 && R.exempt >= 1 && R.N > R.exempt)
+    h += `<tr><td colspan="4" class="foot">Bollo elettrica: € 0 per ${R.exempt} anni, poi ${eur(P.bev_bollo_full*R.after/100)}/anno</td></tr>`;
+  $('tbl').innerHTML = h;
+}
+
+function drawBars(R){
+  const items = [
+    ['Casa/lavoro (città)', R.eHomeCity, 'var(--bev)'],
+    ['Colonnine in città', R.eAcCity, 'var(--blue)'],
+    ['Fast charger autostrada', R.eHpc, 'var(--sun)'],
+    ['Casa (per autostrada)', R.eHomeHw, 'color-mix(in srgb,var(--bev) 55%,transparent)'],
+  ];
+  const max = Math.max(...items.map(i=>i[1]), 1);
+  $('bars').innerHTML = items.map(i=>`<div class="b"><span>${i[0]}</span><div class="track"><div class="fill" style="width:${i[1]/max*100}%;background:${i[2]}"></div></div><span class="n">${eur(i[1])}</span></div>`).join('');
+  const avg = R.bevEnergy1 / (R.kwhTot||1);
+  $('energy_note').textContent = `${num(R.kwhTot)} kWh/anno, prezzo medio effettivo ${num(avg,2)} €/kWh. Auto attuale: ${num(R.litres)} ${FUELS[$('fuel').value].unit} di ${R.fuel.label}/anno.`;
+}
+
+// ---- SVG chart ----
+let lastR = null;
+const C = { ice:'#ff7d47', bev:'#2fe3bf', sun:'#f7e463', grid:'rgba(255,255,255,.07)', axis:'#69739a', bg:'#0b1124' };
+function drawChart(R){
+  lastR = R;
+  const svg = $('chart');
+  const W = Math.max(300, Math.round(svg.clientWidth || 800)), H = W < 560 ? 280 : 360;
+  const m = {l: W < 560 ? 42 : 56, r:14, t:18, b:40};
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const all = R.keep.concat(R.sw);
+  let lo = Math.min(0, ...all), hi = Math.max(...all);
+  const step = niceStep((hi-lo)/5); lo = Math.floor(lo/step)*step; hi = Math.ceil(hi/step)*step;
+  const x = i => m.l + i*(W-m.l-m.r)/R.N;
+  const y = val => m.t + (hi-val)*(H-m.t-m.b)/(hi-lo||1);
+  const base = H - m.b;
+  let s = `<defs>
+    <linearGradient id="gIce" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.ice}" stop-opacity=".22"/><stop offset="1" stop-color="${C.ice}" stop-opacity="0"/></linearGradient>
+    <linearGradient id="gBev" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.bev}" stop-opacity=".26"/><stop offset="1" stop-color="${C.bev}" stop-opacity="0"/></linearGradient>
+    <filter id="glow" x="-10%" y="-20%" width="120%" height="140%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>`;
+  for (let g=lo; g<=hi+1e-6; g+=step){
+    s += `<line x1="${m.l}" x2="${W-m.r}" y1="${y(g)}" y2="${y(g)}" stroke="${g===0?'rgba(255,255,255,.22)':C.grid}"/>`;
+    s += `<text x="${m.l-10}" y="${y(g)+4}" text-anchor="end" font-size="12" fill="${C.axis}">${g>=1000||g<=-1000 ? num(g/1000)+'k' : num(g)}</text>`;
+  }
+  for (let i=0;i<=R.N;i+=(W<560 && R.N>8?2:1))
+    s += `<text x="${x(i)}" y="${base+20}" text-anchor="middle" font-size="12" fill="${C.axis}">${i}</text>`;
+  s += `<text x="${(m.l+W-m.r)/2}" y="${H-3}" text-anchor="middle" font-size="12" fill="${C.axis}">anni dal cambio</text>`;
+  const path = arr => arr.map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+','+y(v).toFixed(1)).join('');
+  const area = arr => path(arr) + `L${x(R.N).toFixed(1)},${base}L${x(0).toFixed(1)},${base}Z`;
+  if (R.payback !== null){
+    const px = x(R.payback);
+    s += `<rect x="${px}" y="${m.t}" width="${W-m.r-px}" height="${base-m.t}" fill="${C.bev}" opacity=".06"/>`;
+  }
+  s += `<path d="${area(R.keep)}" fill="url(#gIce)"/>`;
+  s += `<path d="${area(R.sw)}" fill="url(#gBev)"/>`;
+  s += `<path d="${path(R.keep)}" fill="none" stroke="${C.ice}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" filter="url(#glow)"/>`;
+  s += `<path d="${path(R.sw)}" fill="none" stroke="${C.bev}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" filter="url(#glow)"/>`;
+  [[R.keep,C.ice],[R.sw,C.bev]].forEach(([arr,col]) => arr.forEach((v,i)=> s += `<circle cx="${x(i)}" cy="${y(v)}" r="3" fill="${C.bg}" stroke="${col}" stroke-width="1.8"/>`));
+  if (R.payback !== null){
+    const f = Math.floor(R.payback), c = Math.min(R.N, Math.ceil(R.payback));
+    const px = x(R.payback), py = y(R.keep[f] + (R.keep[c]-R.keep[f])*(R.payback-f));
+    s += `<line x1="${px}" x2="${px}" y1="${m.t}" y2="${base}" stroke="${C.sun}" stroke-dasharray="3 5" opacity=".8"/>`;
+    s += `<circle cx="${px}" cy="${py}" r="12" fill="${C.sun}" opacity=".18"/>`;
+    s += `<circle cx="${px}" cy="${py}" r="6" fill="${C.sun}" stroke="${C.bg}" stroke-width="2"/>`;
+    const lbl = 'pareggio · ' + fmtYears(R.payback);
+    const tw = lbl.length*6.9 + 20, anchorEnd = px + tw + 8 > W - m.r;
+    const bx = anchorEnd ? px - tw - 8 : px + 8;
+    s += `<rect x="${bx}" y="${m.t-4}" width="${tw}" height="24" rx="12" fill="${C.sun}"/>`;
+    s += `<text x="${bx+tw/2}" y="${m.t+12}" text-anchor="middle" font-size="12.5" font-weight="700" fill="#06111c">${lbl}</text>`;
+  }
+  s += `<line id="hover" x1="0" x2="0" y1="${m.t}" y2="${base}" stroke="rgba(255,255,255,.35)" stroke-width="1" opacity="0"/>`;
+  s += `<circle id="hc1" r="5" fill="${C.ice}" stroke="${C.bg}" stroke-width="2" opacity="0"/><circle id="hc2" r="5" fill="${C.bev}" stroke="${C.bg}" stroke-width="2" opacity="0"/>`;
+  s += `<rect x="${m.l}" y="${m.t}" width="${W-m.l-m.r}" height="${base-m.t}" fill="transparent"/>`;
+  svg.innerHTML = s;
+  svg.dataset.geom = JSON.stringify({W,ml:m.l,mr:m.r,N:R.N,t:m.t,b:base,lo,hi});
+  $('chart_note').textContent = R.resid
+    ? 'Costo netto cumulato: tutto quello che hai speso meno il valore che l\'auto ha perso, come se la rivendessi in quell\'anno. Spegni l\'opzione per vedere solo i soldi usciti di tasca.'
+    : 'Esborsi di cassa cumulati: all\'anno 0 la linea dell\'elettrica parte dalla spesa iniziale (prezzo − incentivi + wallbox − vendita dell\'auto attuale).';
+}
+function niceStep(raw){
+  const p = Math.pow(10, Math.floor(Math.log10(raw||1))); const n = raw/p;
+  return (n<=1?1:n<=2?2:n<=2.5?2.5:n<=5?5:10)*p;
+}
+$('chart').addEventListener('mousemove', e => {
+  if (!lastR) return;
+  const svg = $('chart'), g = JSON.parse(svg.dataset.geom), rect = svg.getBoundingClientRect();
+  const sx = (e.clientX-rect.left)*g.W/rect.width;
+  const i = Math.max(0, Math.min(g.N, Math.round((sx-g.ml)/((g.W-g.ml-g.mr)/g.N))));
+  const xi = g.ml + i*(g.W-g.ml-g.mr)/g.N;
+  const yv = val => g.t + (g.hi-val)*(g.b-g.t)/(g.hi-g.lo||1);
+  const hv = $('hover'); hv.setAttribute('x1',xi); hv.setAttribute('x2',xi); hv.setAttribute('opacity','1');
+  [['hc1',lastR.keep[i]],['hc2',lastR.sw[i]]].forEach(([id,val]) => { const c=$(id); c.setAttribute('cx',xi); c.setAttribute('cy',yv(val)); c.setAttribute('opacity','1'); });
+  const tip = $('tip'), d = lastR.keep[i]-lastR.sw[i];
+  tip.innerHTML = `<b>Anno ${i}</b><br><span style="color:var(--ice)">● Attuale ${eur(lastR.keep[i])}</span><br><span style="color:var(--bev)">● Elettrica ${eur(lastR.sw[i])}</span><br>${d>=0?'Elettrica avanti di ':'Attuale avanti di '}<b>${eur(Math.abs(d))}</b>`;
+  tip.style.display = 'block';
+  const px = xi*rect.width/g.W;
+  tip.style.left = (px > rect.width-210 ? px-tip.offsetWidth-14 : px+14)+'px';
+  tip.style.top = '14px';
+});
+$('chart').addEventListener('mouseleave', () => {
+  $('tip').style.display='none';
+  ['hover','hc1','hc2'].forEach(id => { const el=$(id); if (el) el.setAttribute('opacity','0'); });
+});
+
+// ---- events ----
+IDS.forEach(id => $(id).addEventListener('input', render));
+$('resid').addEventListener('change', render);
+$('bollo_rule').addEventListener('change', render);
+$('fuel').addEventListener('change', () => {
+  const f = FUELS[$('fuel').value];
+  $('fuel_price').value = f.price; $('ice_city').value = f.city; $('ice_hw').value = f.hw;
+  render();
+});
+const shareLabel = $('share').querySelector('span');
+$('share').addEventListener('click', async () => {
+  const url = location.href.split('#')[0] + '#' + new URLSearchParams(stateObj()).toString();
+  history.replaceState(null, '', url);
+  try { await navigator.clipboard.writeText(url); shareLabel.textContent = 'Link copiato'; }
+  catch(e){ const o = $('share_out'); o.value = url; o.style.display = 'block'; o.select(); return; }
+  setTimeout(()=> shareLabel.textContent = 'Copia link con questi valori', 1800);
+});
+$('reset').addEventListener('click', () => {
+  IDS.concat(SELECTS).forEach(id => $(id).value = DEFAULTS[id]);
+  $('resid').checked = true;
+  history.replaceState(null, '', location.href.split('#')[0]);
+  render();
+});
+let lastW = 0;
+const chartObs = new ResizeObserver(() => { const w = Math.round($('chart').clientWidth); if (lastR && w && w !== lastW) { lastW = w; drawChart(lastR); } });
+chartObs.observe($('chart'));
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => lastR && drawChart(lastR));
+// Embedded (e.g. a hosted viewer): the URL hash does not reach the page, so a parameter link cannot work there.
+let embedded = false; try { embedded = window.self !== window.top; } catch(e){ embedded = true; }
+if (embedded) { $('share').style.display = 'none'; $('share_note').textContent = 'I valori restano salvati nel tuo browser.'; }
+
+readState();
+render();
+})();
+</script>
+</body>
+</html>

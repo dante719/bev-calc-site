@@ -137,6 +137,17 @@ input[type=range]:focus-visible{outline:none}
 .tip b{font-family:var(--display)}
 .note{font-size:12.5px;color:var(--dim);margin:8px 0 0}
 
+.prac{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@container (max-width:600px){.prac{grid-template-columns:minmax(0,1fr)}}
+.pb{padding:14px 16px;border-radius:14px;background:rgba(0,0,0,.22);border:1px solid var(--line);--sc:var(--bev)}
+.pb.warn{--sc:var(--sun)} .pb.bad{--sc:var(--ice)} .pb.off{--sc:var(--dim)}
+.pb .pk{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:8px}
+.pb .pk::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--sc);box-shadow:0 0 10px var(--sc)}
+.pb .pt{font:700 17px/1.25 var(--display);margin:8px 0 6px;color:var(--sc)}
+.pb .pd{font-size:13.5px;color:#cdd4ea}
+.pb .pd b{color:var(--ink)}
+.pb .gauge{height:8px;border-radius:8px;background:rgba(255,255,255,.07);margin:10px 0 6px;position:relative;overflow:hidden}
+.pb .gauge span{position:absolute;top:0;bottom:0;border-radius:8px}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 @media (max-width:1180px){.grid2{grid-template-columns:minmax(0,1fr)}}
 table{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
@@ -199,10 +210,24 @@ td.foot{text-align:left;border:none;color:var(--dim);font-size:12.5px;white-spac
   <details class="glass sec-use" open>
     <summary><span class="ic"><svg><use href="#i-road"/></svg></span>Come usi l'auto</summary>
     <div class="body">
-      <div class="row"><label for="km">Km percorsi all'anno</label><span class="val" id="km_v"></span>
-        <input type="range" id="km" min="3000" max="60000" step="500" value="15000"></div>
-      <div class="row"><label for="hw">Quota in autostrada (130–140 km/h)</label><span class="val" id="hw_v"></span>
-        <input type="range" id="hw" min="0" max="100" step="1" value="30">
+      <div class="sub" style="margin-top:0">Tutti i giorni</div>
+      <div class="row"><label for="daily_km">Percorrenza giornaliera</label><span class="val" id="daily_km_v"></span>
+        <input type="range" id="daily_km" min="0" max="400" step="5" value="45">
+        <div class="hint">Casa–lavoro e giri abituali, andata e ritorno</div></div>
+      <div class="row"><label for="days_week">Giorni di utilizzo a settimana</label><span class="val" id="days_week_v"></span>
+        <input type="range" id="days_week" min="1" max="7" step="1" value="5"></div>
+      <div class="row"><label for="hw_daily">Quota in autostrada (130–140 km/h)</label><span class="val" id="hw_daily_v"></span>
+        <input type="range" id="hw_daily" min="0" max="100" step="5" value="20"></div>
+      <div class="sub">Viaggi lunghi</div>
+      <div class="row"><label for="trip_km_year">Km all'anno in viaggi lunghi</label><span class="val" id="trip_km_year_v"></span>
+        <input type="range" id="trip_km_year" min="0" max="30000" step="250" value="4000">
+        <div class="hint">Vacanze, weekend fuori, trasferte</div></div>
+      <div class="row"><label for="trip_len">Lunghezza tipica di un viaggio (solo andata)</label><span class="val" id="trip_len_v"></span>
+        <input type="range" id="trip_len" min="100" max="1500" step="25" value="450"></div>
+      <div class="row"><label for="hw_trip">Quota in autostrada nei viaggi</label><span class="val" id="hw_trip_v"></span>
+        <input type="range" id="hw_trip" min="0" max="100" step="5" value="80"></div>
+      <div class="sub">Totale</div>
+      <div class="row"><span class="lbl">Km all'anno</span><span class="val" id="km_tot_v"></span>
         <div class="split"><span id="hw_bar_a" style="background:var(--sun)"></span><span id="hw_bar_b" style="background:var(--bev)"></span></div>
         <div class="legend-mini" id="hw_hint"></div></div>
       <div class="row"><label for="years">Orizzonte di confronto</label><span class="val" id="years_v"></span>
@@ -258,6 +283,9 @@ td.foot{text-align:left;border:none;color:var(--dim);font-size:12.5px;white-spac
         <input type="range" id="bev_city" min="10" max="25" step="0.5" value="15"></div>
       <div class="row"><label for="bev_hw">Consumo in autostrada a 130–140</label><span class="val" id="bev_hw_v"></span>
         <input type="range" id="bev_hw" min="14" max="32" step="0.5" value="21"></div>
+      <div class="row"><label for="bev_range">Autonomia reale (uso misto)</label><span class="val" id="bev_range_v"></span>
+        <input type="range" id="bev_range" min="150" max="700" step="10" value="400">
+        <div class="hint" id="range_hint"></div></div>
 
       <div class="sub">Bollo (regole regionali)</div>
       <div class="row"><span class="lbl">Regione</span>
@@ -296,29 +324,45 @@ td.foot{text-align:left;border:none;color:var(--dim);font-size:12.5px;white-spac
         <input type="range" id="p_home" min="0" max="0.6" step="0.01" value="0.28">
         <div class="hint">Bolletta domestica tutto compreso ≈ 0,25–0,32 €/kWh; metti 0 se ricarichi gratis al lavoro o con il fotovoltaico</div></div>
       <div class="row"><label for="p_ac">Colonnine pubbliche in città</label><span class="val" id="p_ac_v"></span>
-        <input type="range" id="p_ac" min="0.2" max="1" step="0.01" value="0.60"></div>
+        <input type="range" id="p_ac" min="0.2" max="1" step="0.01" value="0.60">
+        <div class="hint">Vale anche per la ricarica a destinazione</div></div>
       <div class="row"><label for="p_hpc">Fast charger in autostrada (HPC)</label><span class="val" id="p_hpc_v"></span>
         <input type="range" id="p_hpc" min="0.3" max="1.1" step="0.01" value="0.85">
         <div class="hint">A consumo ≈ 0,79–0,89 €/kWh; con abbonamento anche ≈ 0,49</div></div>
-      <div class="sub">Dove ricarichi</div>
-      <div class="row"><label for="mix_home">Km città/extraurbano ricaricati a casa/lavoro</label><span class="val" id="mix_home_v"></span>
-        <input type="range" id="mix_home" min="0" max="100" step="5" value="85">
-        <div class="hint">Il resto alle colonnine pubbliche</div></div>
-      <div class="row"><label for="mix_hpc">Km in autostrada ricaricati ai fast charger</label><span class="val" id="mix_hpc_v"></span>
-        <input type="range" id="mix_hpc" min="0" max="100" step="5" value="60">
-        <div class="hint">Il resto è la carica con cui parti da casa</div></div>
-      <div class="sub">Impianto di casa</div>
-      <div class="row"><label for="wallbox">Wallbox + installazione (una tantum)</label><span class="val" id="wallbox_v"></span>
+      <div class="sub">Ricarica a casa</div>
+      <div class="row"><span class="lbl">Puoi ricaricare a casa o al lavoro?</span>
+        <select id="home_avail" class="vh" aria-label="Ricarica a casa o al lavoro" tabindex="-1">
+          <option value="si">Sì</option>
+          <option value="no">No, solo colonnine</option>
+        </select>
+        <div class="seg" id="home_seg" role="group" aria-label="Ricarica a casa o al lavoro"></div></div>
+      <div class="row" id="row_home_kw"><label for="home_kw">Potenza di ricarica a casa</label><span class="val" id="home_kw_v"></span>
+        <input type="range" id="home_kw" min="2" max="11" step="0.1" value="3.7">
+        <div class="hint">Presa domestica ≈ 2,3 kW · wallbox monofase 3,7–7,4 kW · trifase 11 kW. Con il contatore da 3 kW si ricarica a ≈ 3 kW</div></div>
+      <div class="row" id="row_home_h"><label for="home_hours">Ore di sosta a casa per notte</label><span class="val" id="home_hours_v"></span>
+        <input type="range" id="home_hours" min="3" max="16" step="1" value="10"></div>
+      <div class="row" id="row_wallbox"><label for="wallbox">Wallbox + installazione (una tantum)</label><span class="val" id="wallbox_v"></span>
         <input type="range" id="wallbox" min="0" max="3000" step="50" value="1000"></div>
-      <div class="row"><label for="power_up">Aumento potenza contatore (all'anno)</label><span class="val" id="power_up_v"></span>
+      <div class="row" id="row_power_up"><label for="power_up">Aumento potenza contatore (all'anno)</label><span class="val" id="power_up_v"></span>
         <input type="range" id="power_up" min="0" max="300" step="5" value="60">
         <div class="hint">Es. da 3 a 4,5–6 kW; 0 se non serve</div></div>
+      <div class="sub">Viaggi lunghi</div>
+      <div class="row"><span class="lbl">Ricarica a destinazione (hotel, casa vacanze)</span>
+        <select id="dest_charge" class="vh" aria-label="Ricarica a destinazione" tabindex="-1">
+          <option value="no">No</option>
+          <option value="si">Sì</option>
+        </select>
+        <div class="seg" id="dest_seg" role="group" aria-label="Ricarica a destinazione"></div>
+        <div class="hint">Nei viaggi parti carico al 100% e ricarichi ai fast charger dal 10 all'80%. Con la ricarica a destinazione riparti carico anche al ritorno</div></div>
     </div>
   </details>
 
   <details class="glass sec-adv">
     <summary><span class="ic"><svg><use href="#i-sliders"/></svg></span>Parametri avanzati</summary>
     <div class="body">
+      <div class="row"><label for="weeks">Settimane di uso abituale all'anno</label><span class="val" id="weeks_v"></span>
+        <input type="range" id="weeks" min="30" max="52" step="1" value="46">
+        <div class="hint">Escluse ferie e periodi in cui l'auto sta ferma</div></div>
       <div class="row"><label for="losses">Perdite di ricarica (casa / AC)</label><span class="val" id="losses_v"></span>
         <input type="range" id="losses" min="0" max="25" step="1" value="10"></div>
       <div class="row"><label for="infl_fuel">Aumento annuo prezzo carburante</label><span class="val" id="infl_fuel_v"></span>
@@ -346,6 +390,14 @@ td.foot{text-align:left;border:none;color:var(--dim);font-size:12.5px;white-spac
     <div class="kpi glass"><div class="k">Risparmio annuo nell'uso</div><div class="v" id="k_save">–</div><div class="s" id="k_save_s"></div></div>
     <div class="kpi glass"><div class="k">Energia ogni 100 km</div><div class="v" id="k_perkm">–</div><div class="s" id="k_perkm_s"></div></div>
     <div class="kpi glass"><div class="k" id="k_tot_k">Bilancio a fine orizzonte</div><div class="v" id="k_tot">–</div><div class="s" id="k_tot_s"></div></div>
+  </div>
+
+  <div class="card glass">
+    <h3>Ricarica in pratica</h3>
+    <div class="prac">
+      <div class="pb" id="pr_day"></div>
+      <div class="pb" id="pr_trip"></div>
+    </div>
   </div>
 
   <div class="card glass">
@@ -397,19 +449,20 @@ const FUELS = {
   ibrida: {unit:'l', price:1.90, city:4.3, hw:6.5, label:'benzina'},
 };
 const F = {
-  km:v=>num(v)+' km', hw:v=>v+' %', years:v=>v+' anni',
+  daily_km:v=>v+' km/giorno', days_week:v=>v+(v==1?' giorno':' giorni'), hw_daily:v=>v+' %',
+  trip_km_year:v=>num(v)+' km', trip_len:v=>num(v)+' km', hw_trip:v=>v+' %', years:v=>v+' anni',
   ice_city:v=>num(v,1)+' l/100km', ice_hw:v=>num(v,1)+' l/100km', fuel_price:v=>'€ '+num(v,2)+'/l',
   ice_bollo:v=>eur(v), ice_ins:v=>eur(v), ice_maint:v=>eur(v), ice_extra:v=>eur(v),
   ice_value:v=>eur(v), ice_dep:v=>v+' %/anno',
-  bev_price:v=>eur(v), bev_incent:v=>eur(v), bev_city:v=>num(v,1)+' kWh/100km', bev_hw:v=>num(v,1)+' kWh/100km',
+  bev_price:v=>eur(v), bev_incent:v=>eur(v), bev_city:v=>num(v,1)+' kWh/100km', bev_hw:v=>num(v,1)+' kWh/100km', bev_range:v=>num(v)+' km',
   bev_bollo_full:v=>eur(v), bollo_exempt:v=>v+' anni', bollo_after:v=>v+' %',
   bev_ins:v=>eur(v), bev_maint:v=>eur(v), bev_dep:v=>v+' %/anno',
   p_home:v=>'€ '+num(v,2)+'/kWh', p_ac:v=>'€ '+num(v,2)+'/kWh', p_hpc:v=>'€ '+num(v,2)+'/kWh',
-  mix_home:v=>v+' %', mix_hpc:v=>v+' %', wallbox:v=>eur(v), power_up:v=>eur(v),
+  home_kw:v=>num(v,1)+' kW', home_hours:v=>v+' h', wallbox:v=>eur(v), power_up:v=>eur(v), weeks:v=>v+' settimane',
   losses:v=>v+' %', infl_fuel:v=>(v>0?'+':'')+num(v,1)+' %', infl_el:v=>(v>0?'+':'')+num(v,1)+' %', other_save:v=>eur(v),
 };
 const IDS = Object.keys(F);
-const SELECTS = ['fuel','bollo_rule'];
+const SELECTS = ['fuel','bollo_rule','home_avail','dest_charge'];
 const DEFAULTS = {};
 IDS.forEach(id => DEFAULTS[id] = $(id).value);
 SELECTS.forEach(id => DEFAULTS[id] = $(id).value);
@@ -436,6 +489,8 @@ function syncSeg(selId, segId){
 }
 buildSeg('fuel','fuel_seg');
 buildSeg('bollo_rule','bollo_seg');
+buildSeg('home_avail','home_seg');
+buildSeg('dest_charge','dest_seg');
 
 // ---- state persistence: URL hash > localStorage > defaults ----
 function readState(){
@@ -463,27 +518,75 @@ function compute(){
   const P = {}; IDS.forEach(id => P[id] = v(id));
   const fuel = FUELS[$('fuel').value];
   const N = P.years;
-  const kmHw = P.km * P.hw/100, kmCity = P.km - kmHw;
+  const home = $('home_avail').value === 'si', dest = $('dest_charge').value === 'si';
 
-  // ICE energy, year 1
+  // ---- km: everyday driving + long trips ----
+  const kmDaily = P.daily_km * P.days_week * P.weeks, kmTrip = P.trip_km_year;
+  const km = kmDaily + kmTrip;
+  const kmHw = kmDaily*P.hw_daily/100 + kmTrip*P.hw_trip/100, kmCity = km - kmHw;
+
+  // ---- current car ----
   const litres = kmCity*P.ice_city/100 + kmHw*P.ice_hw/100;
   const iceFuel1 = litres * P.fuel_price;
 
-  // BEV energy, year 1 (kWh at the wheel -> at the plug)
+  // ---- electric car: battery from the real mixed-use range ----
+  const B = P.bev_range * P.bev_city/100;                 // usable kWh
+  const rangeHw = B / P.bev_hw * 100;                     // km at 130, 100% -> 0%
+  const consD = (P.hw_daily/100*P.bev_hw + (1-P.hw_daily/100)*P.bev_city)/100;  // kWh/km everyday
+  const consT = (P.hw_trip/100*P.bev_hw + (1-P.hw_trip/100)*P.bev_city)/100;    // kWh/km on trips
   const loss = 1 + P.losses/100;
-  const kwhCity = kmCity*P.bev_city/100, kwhHw = kmHw*P.bev_hw/100;
-  const eHomeCity = kwhCity*P.mix_home/100*loss*P.p_home;
-  const eAcCity   = kwhCity*(1-P.mix_home/100)*loss*P.p_ac;
-  const eHpc      = kwhHw*P.mix_hpc/100*P.p_hpc;            // DC: losses already in the meter reading
-  const eHomeHw   = kwhHw*(1-P.mix_hpc/100)*loss*P.p_home;
-  const bevEnergy1 = eHomeCity + eAcCity + eHpc + eHomeHw;
+  // price of one kWh that ends up in the battery
+  const cHome = home ? P.p_home*loss : P.p_ac*loss;       // "base" charging: home, or city chargers
+  const cAC = P.p_ac*loss, cHPC = P.p_hpc;                // DC: metered at the charger
+  const cTopUp = P.hw_daily/100*cHPC + (1-P.hw_daily/100)*cAC;   // everyday public top-ups
+
+  // ---- everyday driving: simulate the battery night by night ----
+  // charge up to 90%, never below 10%; whatever home can't cover is a public top-up
+  const need = P.daily_km * consD;
+  const nightly = home ? P.home_kw * P.home_hours / loss : 0;
+  const hi = 0.9*B, lo = 0.1*B;
+  let soc = hi, pubW = 0, pubDays = 0;
+  for (let w = 0; w < 8; w++){
+    let wp = 0, wd = 0;
+    for (let d = 0; d < 7; d++){
+      if (d < P.days_week && need > 0){
+        if (soc - need < lo){ wp += lo - (soc - need); wd++; soc = lo; } else soc -= need;
+      }
+      if (home) soc = Math.min(hi, soc + nightly);
+    }
+    pubW = wp; pubDays = wd;   // keep the last (steady) week
+  }
+  const needW = need * P.days_week;
+  const homeW = Math.max(0, needW - pubW);
+  const eDailyHome = homeW * P.weeks * cHome;
+  const eDailyPub  = pubW  * P.weeks * cTopUp;
+
+  // ---- long trips: leave full, fast-charge 10% -> 80% on the way ----
+  const L = P.trip_len, tripE = L * consT;                 // kWh one way
+  const trips = kmTrip > 0 ? kmTrip / (2*L) : 0;          // round trips per year
+  const startE = 0.9*B, legE = 0.7*B;                     // 100%->10%, then 10%->80% per stop
+  const fastOut = Math.max(0, tripE - startE);
+  const fromHome = Math.min(tripE, startE);
+  let fromDest = 0, fastRet;
+  if (dest){ fromDest = Math.min(tripE, startE); fastRet = Math.max(0, tripE - startE); }
+  else { const avail = fastOut > 0 ? 0 : startE - tripE; fastRet = Math.max(0, tripE - avail); }
+  // a stop charges 10% -> 80%; if a few kWh are missing, the last stop charges a bit more (up to ~90%)
+  const stops = e => e > 0 ? Math.max(1, Math.ceil(e / legE - 0.15)) : 0;
+  const stopsOut = stops(fastOut), stopsRet = stops(fastRet);
+  const eTripHome = trips * fromHome * cHome;
+  const eTripDest = trips * fromDest * cAC;
+  const eTripFast = trips * (fastOut + fastRet) * cHPC;
+
+  const bevEnergy1 = eDailyHome + eDailyPub + eTripHome + eTripDest + eTripFast;
+  const kwhTot = needW * P.weeks + trips * 2 * tripE;
+  const wallbox = home ? P.wallbox : 0, powerUp = home ? P.power_up : 0;
 
   const rule = $('bollo_rule').value;
   const exempt = rule==='perm' ? 99 : (rule==='std' ? 5 : P.bollo_exempt);
   const after  = rule==='perm' ? 0  : (rule==='std' ? 25 : P.bollo_after);
   const bevBollo = y => y <= exempt ? 0 : P.bev_bollo_full*after/100;
 
-  const upfront = P.bev_price - P.bev_incent + P.wallbox - P.ice_value;  // net cash out at switch
+  const upfront = P.bev_price - P.bev_incent + wallbox - P.ice_value;  // net cash out at switch
 
   // Two scenarios, cumulative from today.
   //  - cash only:      money out of pocket (switch sells the current car today)
@@ -491,7 +594,8 @@ function compute(){
   //                    (= what it really cost you if you sold the car at year y)
   const resid = $('resid').checked;
   const iceVal = y => P.ice_value*Math.pow(1-P.ice_dep/100, y);
-  const bevVal = y => P.bev_price*Math.pow(1-P.bev_dep/100, y);
+  // resale value follows the price actually paid: incentives also push down used-car prices
+  const bevVal = y => (P.bev_price - P.bev_incent)*Math.pow(1-P.bev_dep/100, y);
   let cKeep = 0, cSw = upfront;
   const keep = [resid ? cKeep - iceVal(0) + P.ice_value : cKeep];
   const sw   = [resid ? cSw - bevVal(0) + P.ice_value : cSw];
@@ -500,7 +604,7 @@ function compute(){
   for (let y=1; y<=N; y++){
     const gf = Math.pow(1+P.infl_fuel/100, y-1), ge = Math.pow(1+P.infl_el/100, y-1);
     const kIce = iceFuel1*gf + P.ice_bollo + P.ice_ins + P.ice_maint + (y%5===0 ? P.ice_extra : 0);
-    const kBev = bevEnergy1*ge + bevBollo(y) + P.bev_ins + P.bev_maint + P.power_up - P.other_save;
+    const kBev = bevEnergy1*ge + bevBollo(y) + P.bev_ins + P.bev_maint + powerUp - P.other_save;
     cKeep += kIce; cSw += kBev;
     keep.push(resid ? cKeep - iceVal(y) + P.ice_value : cKeep);
     sw.push(resid ? cSw - bevVal(y) + P.ice_value : cSw);
@@ -523,8 +627,10 @@ function compute(){
     if (slope < 0) paybackExtra = N + (sw[N]-keep[N]) / -slope;
   }
 
-  return { P, fuel, N, kmHw, kmCity, litres, iceFuel1, bevEnergy1,
-    eHomeCity, eAcCity, eHpc, eHomeHw, kwhTot: kwhCity+kwhHw,
+  return { P, fuel, N, km, kmHw, kmCity, litres, iceFuel1, bevEnergy1,
+    home, dest, B, rangeHw, need, nightly, needW, pubW, pubDays, consT,
+    L, tripE, trips, stopsOut, stopsRet, legE,
+    eDailyHome, eDailyPub, eTripHome, eTripDest, eTripFast, kwhTot, wallbox, powerUp,
     bevBollo1: bevBollo(1), exempt, after, upfront,
     keep, sw, yearly, payback, paybackExtra, resid };
 }
@@ -544,7 +650,9 @@ function render(){
     if (lab) lab.textContent = F[id](v(id));
     el.style.setProperty('--p', ((el.value-el.min)/(el.max-el.min)*100)+'%');
   });
-  syncSeg('fuel','fuel_seg'); syncSeg('bollo_rule','bollo_seg');
+  syncSeg('fuel','fuel_seg'); syncSeg('bollo_rule','bollo_seg'); syncSeg('home_avail','home_seg'); syncSeg('dest_charge','dest_seg');
+  const homeOn = $('home_avail').value === 'si';
+  ['row_home_kw','row_home_h','row_wallbox','row_power_up'].forEach(r => $(r).style.display = homeOn ? '' : 'none');
   const unit = FUELS[$('fuel').value].unit;
   const rule = $('bollo_rule').value;
   ['row_exempt','row_after'].forEach(r => $(r).style.display = rule==='custom' ? '' : 'none');
@@ -553,8 +661,10 @@ function render(){
   $('fuel_price_v').textContent = '€ '+num(v('fuel_price'),2)+'/'+unit;
 
   const R = compute();
-  const hwPct = v('hw');
+  const hwPct = R.km > 0 ? R.kmHw / R.km * 100 : 0;
   $('hw_bar_a').style.width = hwPct+'%'; $('hw_bar_b').style.width = (100-hwPct)+'%';
+  $('km_tot_v').textContent = num(R.km) + ' km';
+  $('range_hint').textContent = `Batteria utile stimata ≈ ${num(R.B)} kWh · in autostrada a 130 ≈ ${num(R.rangeHw)} km. Di solito l'autonomia reale è l'80–90% del dato WLTP.`;
   $('hw_hint').innerHTML = `<span><i style="background:var(--sun)"></i>${num(R.kmHw)} km in autostrada</span><span><i style="background:var(--bev)"></i>${num(R.kmCity)} km città/extraurbano</span>`;
 
   // hero + KPIs
@@ -587,7 +697,7 @@ function render(){
   $('k_save').textContent = eur(saving);
   $('k_save').style.color = saving>=0 ? 'var(--bev)' : 'var(--ice)';
   $('k_save_s').textContent = `${eur(y1.kIce)} → ${eur(y1.kBev)} il primo anno`;
-  const perKmIce = R.iceFuel1/R.P.km*100, perKmBev = R.bevEnergy1/R.P.km*100;
+  const perKmIce = R.iceFuel1/(R.km||1)*100, perKmBev = R.bevEnergy1/(R.km||1)*100;
   $('k_perkm').innerHTML = `<span style="color:var(--ice)">€ ${num(perKmIce,1)}</span> <span style="color:var(--dim);font-weight:600">→</span> <span style="color:var(--bev)">€ ${num(perKmBev,1)}</span>`;
   $('k_perkm_s').textContent = 'carburante attuale → ricarica elettrica';
   $('k_tot_k').textContent = `Bilancio dopo ${R.N} anni`;
@@ -596,6 +706,7 @@ function render(){
   $('k_tot_s').textContent = diffN>=0 ? 'risparmiati passando all\'elettrica' : 'in più passando all\'elettrica';
 
   drawChart(R);
+  drawPractice(R);
   drawTable(R);
   drawBars(R);
   saveState();
@@ -609,7 +720,7 @@ function drawTable(R){
     ['Assicurazione', P.ice_ins, P.bev_ins],
     ['Manutenzione', P.ice_maint, P.bev_maint],
     ['Straordinarie (media annua)', P.ice_extra/5, 0],
-    ['Aumento potenza contatore', 0, P.power_up],
+    ['Aumento potenza contatore', 0, R.powerUp],
   ];
   if (P.other_save) rows.push(['Altri risparmi', 0, -P.other_save]);
   const tI = rows.reduce((a,r)=>a+r[1],0), tB = rows.reduce((a,r)=>a+r[2],0);
@@ -623,15 +734,65 @@ function drawTable(R){
 
 function drawBars(R){
   const items = [
-    ['Casa/lavoro (città)', R.eHomeCity, 'var(--bev)'],
-    ['Colonnine in città', R.eAcCity, 'var(--blue)'],
-    ['Fast charger autostrada', R.eHpc, 'var(--sun)'],
-    ['Casa (per autostrada)', R.eHomeHw, 'color-mix(in srgb,var(--bev) 55%,transparent)'],
-  ];
+    ['Casa/lavoro, tutti i giorni', R.eDailyHome, 'var(--bev)'],
+    [R.home ? 'Fuori casa, tutti i giorni' : 'Colonnine, tutti i giorni', R.eDailyPub, 'var(--blue)'],
+    [R.home ? 'Casa, prima dei viaggi' : 'Colonnine, prima dei viaggi', R.eTripHome, 'color-mix(in srgb,var(--bev) 55%,transparent)'],
+    ['A destinazione', R.eTripDest, 'color-mix(in srgb,var(--blue) 60%,transparent)'],
+    ['Fast charger nei viaggi', R.eTripFast, 'var(--sun)'],
+  ].filter(i => i[1] >= 0.5);
   const max = Math.max(...items.map(i=>i[1]), 1);
-  $('bars').innerHTML = items.map(i=>`<div class="b"><span>${i[0]}</span><div class="track"><div class="fill" style="width:${i[1]/max*100}%;background:${i[2]}"></div></div><span class="n">${eur(i[1])}</span></div>`).join('');
+  $('bars').innerHTML = items.length ? items.map(i=>`<div class="b"><span>${i[0]}</span><div class="track"><div class="fill" style="width:${i[1]/max*100}%;background:${i[2]}"></div></div><span class="n">${eur(i[1])}</span></div>`).join('')
+    : '<p class="note">Nessuna percorrenza impostata.</p>';
   const avg = R.bevEnergy1 / (R.kwhTot||1);
   $('energy_note').textContent = `${num(R.kwhTot)} kWh/anno, prezzo medio effettivo ${num(avg,2)} €/kWh. Auto attuale: ${num(R.litres)} ${FUELS[$('fuel').value].unit} di ${R.fuel.label}/anno.`;
+}
+
+function drawPractice(R){
+  const P = R.P;
+  const kwh = x => num(x, x < 10 ? 1 : 0) + ' kWh';
+  const box = (id, cls, k, t, d, g) => { const el = $(id); el.className = 'pb ' + cls;
+    el.innerHTML = `<div class="pk">${k}</div><div class="pt">${t}</div>${g || ''}<div class="pd">${d}</div>`; };
+  const win = 0.8 * R.B;
+  const gauge = (frac, col) => `<div class="gauge"><span style="left:0;width:${Math.min(frac,1)*100}%;background:${col}"></span></div>`;
+
+  // everyday
+  if (P.daily_km <= 0) box('pr_day', 'off', 'Tutti i giorni', 'Nessun uso quotidiano', 'Imposta la percorrenza giornaliera.');
+  else {
+    const k = `Tutti i giorni · ${num(P.daily_km)} km`;
+    const g = gauge(R.need / win, R.need > win ? 'var(--ice)' : 'var(--bev)');
+    if (!R.home){
+      const per = R.needW / R.legE;
+      box('pr_day', 'warn', k, `Circa ${num(per, per < 10 ? 1 : 0)} ricariche a settimana alle colonnine`,
+        `Ogni giorno usi <b>${kwh(R.need)}</b>, il ${num(R.need/win*100)}% della batteria utile (${kwh(win)} tra 10 e 90%). Una ricarica dal 10 all'80% ne mette <b>${kwh(R.legE)}</b>.`, g);
+    } else if (R.pubW < 0.05){
+      box('pr_day', 'ok', k, 'Ricarichi sempre a casa',
+        `Ogni giorno usi <b>${kwh(R.need)}</b>, il ${num(R.need/win*100)}% della batteria utile (${kwh(win)} tra 10 e 90%). In una notte a ${num(P.home_kw,1)} kW ne rimetti fino a <b>${kwh(Math.min(R.nightly, win))}</b>.`, g);
+    } else if (R.need > win){
+      box('pr_day', 'bad', k, 'Ogni giorno superi l\'autonomia',
+        `Ti servono <b>${kwh(R.need)}</b> al giorno ma la batteria ne ha <b>${kwh(win)}</b> utili tra 10 e 90%: il resto lo ricarichi per strada, ogni giorno di guida.`, g);
+    } else {
+      box('pr_day', 'warn', k, `Ricarica fuori casa ${R.pubDays} ${R.pubDays === 1 ? 'volta' : 'volte'} a settimana`,
+        `Ogni giorno usi <b>${kwh(R.need)}</b> ma in una notte a ${num(P.home_kw,1)} kW ne rimetti solo <b>${kwh(R.nightly)}</b>. Con più potenza o più ore di sosta ricaricheresti tutto a casa.`, g);
+    }
+  }
+
+  // long trips
+  if (P.trip_km_year <= 0) { box('pr_trip', 'off', 'Viaggi lunghi', 'Nessun viaggio lungo', 'Imposta i km all\'anno in viaggi lunghi.'); return; }
+  const k = `Viaggio di ${num(R.L)} km · ${num(R.trips, R.trips < 10 ? 1 : 0)} all'anno (andata e ritorno)`;
+  const arrive = Math.round((1 - R.tripE / R.B) * 100);
+  const legKm = R.legE / R.consT, fullKm = 0.9 * R.B / R.consT;
+  const perYear = Math.round(R.trips * (R.stopsOut + R.stopsRet));
+  const sost = n => n === 1 ? 'sosta' : 'soste';
+  if (R.stopsOut === 0){
+    const back = R.stopsRet ? `Al ritorno, senza ricarica a destinazione, serve ${R.stopsRet} ${sost(R.stopsRet)} da circa 20–30 minuti.`
+      : R.dest ? 'A destinazione ricarichi e torni senza soste.' : 'La carica basta anche per tornare.';
+    box('pr_trip', R.stopsRet ? 'warn' : 'ok', k, 'Ci arrivi senza fermarti',
+      `Parti al 100% e arrivi con circa il <b>${arrive}%</b>. ${back}`, gauge(R.tripE / R.B, 'var(--sun)'));
+  } else {
+    box('pr_trip', 'warn', k, `${R.stopsOut} ${sost(R.stopsOut)} all'andata, ${R.stopsRet} al ritorno`,
+      `Parti al 100% e fai circa <b>${num(fullKm)} km</b>, poi ogni <b>${num(legKm)} km</b> ricarichi dal 10 all'80% in circa 20–30 minuti. In un anno sono circa ${perYear} soste.`,
+      gauge(1, 'var(--sun)'));
+  }
 }
 
 // ---- SVG chart ----
@@ -722,6 +883,8 @@ $('chart').addEventListener('mouseleave', () => {
 IDS.forEach(id => $(id).addEventListener('input', render));
 $('resid').addEventListener('change', render);
 $('bollo_rule').addEventListener('change', render);
+$('home_avail').addEventListener('change', render);
+$('dest_charge').addEventListener('change', render);
 $('fuel').addEventListener('change', () => {
   const f = FUELS[$('fuel').value];
   $('fuel_price').value = f.price; $('ice_city').value = f.city; $('ice_hw').value = f.hw;
